@@ -71,6 +71,8 @@ class ExportView:
                     "TN_Ratio": sd.get("tn_ratio", 0),
                     "Bullish_Count": sd.get("bullish_count", 0),
                     "Bearish_Count": sd.get("bearish_count", 0),
+                    "Market_Trend": sd.get("market_trend", ""),
+                    "Trend_Alignment": sd.get("trend_alignment", ""),
                 })
         return rows
 
@@ -145,6 +147,7 @@ class ExportView:
                     "PnL_Points": s.pnl_points,
                     "Holding_Candles": s.holding_candles,
                     "Market_Trend": s.market_trend or "",
+                    "Trend_Alignment": s.trend_alignment or "",
                 })
 
             df = pd.DataFrame(rows)

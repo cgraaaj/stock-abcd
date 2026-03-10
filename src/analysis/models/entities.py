@@ -112,6 +112,8 @@ class StockPrediction:
     bearish_count: int
     bullish_oi_weight: float = 0.0
     bearish_oi_weight: float = 0.0
+    market_trend: Optional[str] = None       # "bullish", "bearish", "neutral"
+    trend_alignment: Optional[str] = None    # "along", "against", "neutral"
 
 
 @dataclass
@@ -225,6 +227,7 @@ class TradeSignal:
     exit_time: Optional[datetime] = None
     pnl_points: float = 0.0
     holding_candles: int = 0
-    market_trend: Optional[str] = None  # index context at signal time
+    market_trend: Optional[str] = None      # index context at signal time
+    trend_alignment: Optional[str] = None   # "along", "against", "neutral"
     vwap_at_signal: Optional[float] = None
     sl_method_used: Optional[str] = None

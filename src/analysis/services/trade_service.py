@@ -160,6 +160,8 @@ class TradeExecutionService:
                 risk=round(risk, 2),
                 reward=round(reward, 2),
                 instrument_key=None,
+                market_trend=pred.market_trend,
+                trend_alignment=pred.trend_alignment,
                 vwap_at_signal=round(vwap, 2) if vwap else None,
                 sl_method_used=self.cfg.SL_METHOD,
             )

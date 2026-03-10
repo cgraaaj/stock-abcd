@@ -115,6 +115,8 @@ def load_predictions(pred_file: Path) -> list[StockPrediction]:
                 tn_ratio=int(row["TN_Ratio"]),
                 bullish_count=int(row["Bullish_Count"]),
                 bearish_count=int(row["Bearish_Count"]),
+                market_trend=row.get("Market_Trend", "") or None,
+                trend_alignment=row.get("Trend_Alignment", "") or None,
             ))
     return preds
 
@@ -369,6 +371,8 @@ async def main():
                 "exit_time": str(s.exit_time),
                 "pnl_points": s.pnl_points,
                 "holding_candles": s.holding_candles,
+                "market_trend": s.market_trend,
+                "trend_alignment": s.trend_alignment,
             }
             for s in signals
         ],

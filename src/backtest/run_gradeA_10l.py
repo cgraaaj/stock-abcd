@@ -158,6 +158,8 @@ def main():
                 "candles": candles,
                 "rsi": rsi_val,
                 "grade": grade,
+                "market_trend": trade.get("market_trend", ""),
+                "trend_alignment": trade.get("trend_alignment", ""),
             })
 
         prepared.sort(key=lambda t: t["signal_time"])
@@ -247,6 +249,8 @@ def main():
                 "rupee_pnl": round(rupee_pnl, 2),
                 "capital_before": round(day_capital_pool, 2),
                 "capital_used": round(capital_used, 2),
+                "market_trend": t.get("market_trend", ""),
+                "trend_alignment": t.get("trend_alignment", ""),
             }
             day_results.append((row, rupee_pnl))
 
