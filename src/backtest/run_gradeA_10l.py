@@ -35,7 +35,7 @@ from src.backtest.run_phase3_fno import (
 
 # ── Config ────────────────────────────────────────────────────────────
 STARTING_CAPITAL = 10_00_000          # 10 Lakhs
-MAX_CAPITAL_PER_TRADE = 5_00_000      # Max 5L per trade
+MAX_CAPITAL_PER_TRADE = 2_00_000      # Max 2L per trade
 SL_PCT = 10.0                         # 10% SL on premium
 TARGET_PCT = 30.0                     # 30% target on premium (1:3 R:R)
 ACCEPTED_GRADES = ["A", "B"]
@@ -170,12 +170,16 @@ def main():
             _pkl.dump(prepared, f)
         print(f"Cached to {cache_path.name}")
 
-    # ── Simulate with 10L capital, max 5L/trade, same-day aware ──────
-    capital = float(STARTING_CAPITAL)
+    # ── Concurrent capital simulation ─────────────────────────────────
+    # Tracks active (open) positions by entry/exit time.
+    # On each new entry: settle positions whose exit_time <= entry_time,
+    # then capital_before = settled_capital - locked_in_active_trades.
+    # capital_after = cumulative running total (STARTING + all realised PnL).
+    settled_capital = float(STARTING_CAPITAL)
+    cumulative_pnl = 0.0
+    active_positions = []
     rows = []
 
-    # Pre-simulate all trades (filter + simulate) to get results
-    trade_queue = []
     for t in prepared:
         if t["rsi"] is not None and t["rsi"] > RSI_OVERBOUGHT:
             continue
@@ -189,86 +193,85 @@ def main():
         cost_per_lot = entry_premium * t["lot_size"]
         if cost_per_lot <= 0:
             continue
-        trade_queue.append({"trade": t, "sim": sim, "cost_per_lot": cost_per_lot})
 
-    # Group by date to handle concurrent trades
-    from itertools import groupby
-    for date_key, day_group in groupby(trade_queue, key=lambda x: x["trade"]["trade_date"]):
-        day_trades = list(day_group)
-        day_capital_pool = capital          # available capital at start of day
-        day_locked = 0.0                    # capital locked in active trades today
-        day_results = []                    # (row_dict, rupee_pnl) to apply after day
+        entry_time = sim["entry_time"]
 
-        for item in day_trades:
-            t = item["trade"]
-            sim = item["sim"]
-            cost_per_lot = item["cost_per_lot"]
-            entry_premium = sim["entry_premium"]
-            lot_size = t["lot_size"]
+        still_active = []
+        for pos in active_positions:
+            if pos["exit_time"] <= entry_time:
+                settled_capital += pos["rupee_pnl"]
+            else:
+                still_active.append(pos)
+        active_positions = still_active
 
-            available = day_capital_pool - day_locked
-            if available <= 0:
-                print(f"  SKIP {t['trade_date']} | {t['stock']:15s} | "
-                      f"No capital left (locked Rs {day_locked:,.0f} of Rs {day_capital_pool:,.0f})")
-                continue
+        locked = sum(p["capital_used"] for p in active_positions)
+        available = settled_capital - locked
 
-            deploy = min(available, MAX_CAPITAL_PER_TRADE)
-            num_lots = max(1, math.floor(deploy / cost_per_lot))
-            capital_used = num_lots * cost_per_lot
-            day_locked += capital_used
+        if available <= 0:
+            print(f"  SKIP {t['trade_date']} | {t['stock']:15s} | "
+                  f"No capital (settled Rs {settled_capital:,.0f}, locked Rs {locked:,.0f})")
+            continue
 
-            pnl_per_unit = sim["exit_premium"] - entry_premium
-            rupee_pnl = pnl_per_unit * lot_size * num_lots
-            pnl_pct = (pnl_per_unit / entry_premium) * 100
+        deploy = min(available, MAX_CAPITAL_PER_TRADE)
+        num_lots = max(1, math.floor(deploy / cost_per_lot))
+        capital_used = num_lots * cost_per_lot
 
-            opt_label = "CE" if t["option_type"] == "call" else "PE"
+        pnl_per_unit = sim["exit_premium"] - entry_premium
+        rupee_pnl = pnl_per_unit * t["lot_size"] * num_lots
+        pnl_pct = (pnl_per_unit / entry_premium) * 100
 
-            row = {
-                "trade_no": len(rows) + len(day_results) + 1,
-                "trade_date": t["trade_date"],
-                "stock": t["stock"],
-                "direction": t["option_type"].upper(),
-                "grade": t["grade"],
-                "spot_price": round(t["spot_price"], 2),
-                "strike_price": int(t["strike_price"]),
-                "option_type": opt_label,
-                "expiry": t["expiry"],
-                "trading_symbol": t["trading_symbol"],
-                "lot_size": lot_size,
-                "num_lots": num_lots,
-                "entry_premium": round(entry_premium, 2),
-                "sl_premium": round(sim["sl_premium"], 2),
-                "target_premium": round(sim["target_premium"], 2),
-                "exit_premium": round(sim["exit_premium"], 2),
-                "buy_time": str(sim["entry_time"]),
-                "sell_time": str(sim["exit_time"]),
-                "holding_candles": sim["holding_candles"],
-                "outcome": sim["outcome"],
-                "pnl_per_unit": round(pnl_per_unit, 2),
-                "pnl_pct": round(pnl_pct, 2),
-                "rupee_pnl": round(rupee_pnl, 2),
-                "capital_before": round(day_capital_pool, 2),
-                "capital_used": round(capital_used, 2),
-                "market_trend": t.get("market_trend", ""),
-                "trend_alignment": t.get("trend_alignment", ""),
-            }
-            day_results.append((row, rupee_pnl))
+        cumulative_pnl += rupee_pnl
+        capital_after = float(STARTING_CAPITAL) + cumulative_pnl
 
-        # End of day: apply all P&L, update capital
-        for row, rupee_pnl in day_results:
-            capital += rupee_pnl
-            row["capital_after"] = round(capital, 2)
-            rows.append(row)
+        active_positions.append({
+            "exit_time": sim["exit_time"],
+            "capital_used": capital_used,
+            "rupee_pnl": rupee_pnl,
+        })
 
-            t_no = row["trade_no"]
-            tag = "WIN" if row["outcome"] == "target_hit" else ("LOSS" if row["outcome"] == "sl_hit" else "TIME")
-            print(
-                f"  #{t_no:>2} {row['trade_date']} | {row['stock']:15s} | "
-                f"{row['strike_price']:>8} {row['option_type']} | "
-                f"Prem {row['entry_premium']:>7.2f} → {row['exit_premium']:>7.2f} | "
-                f"{tag:4s} | Lots {row['num_lots']:>3} x {row['lot_size']} | "
-                f"Rs {row['rupee_pnl']:>+12,.0f} | Capital Rs {capital:>12,.0f}"
-            )
+        opt_label = "CE" if t["option_type"] == "call" else "PE"
+
+        row = {
+            "trade_no": len(rows) + 1,
+            "trade_date": t["trade_date"],
+            "stock": t["stock"],
+            "direction": t["option_type"].upper(),
+            "grade": t["grade"],
+            "spot_price": round(t["spot_price"], 2),
+            "strike_price": int(t["strike_price"]),
+            "option_type": opt_label,
+            "expiry": t["expiry"],
+            "trading_symbol": t["trading_symbol"],
+            "lot_size": t["lot_size"],
+            "num_lots": num_lots,
+            "entry_premium": round(entry_premium, 2),
+            "sl_premium": round(sim["sl_premium"], 2),
+            "target_premium": round(sim["target_premium"], 2),
+            "exit_premium": round(sim["exit_premium"], 2),
+            "buy_time": str(sim["entry_time"]),
+            "sell_time": str(sim["exit_time"]),
+            "holding_candles": sim["holding_candles"],
+            "outcome": sim["outcome"],
+            "pnl_per_unit": round(pnl_per_unit, 2),
+            "pnl_pct": round(pnl_pct, 2),
+            "rupee_pnl": round(rupee_pnl, 2),
+            "capital_before": round(available, 2),
+            "capital_used": round(capital_used, 2),
+            "market_trend": t.get("market_trend", ""),
+            "trend_alignment": t.get("trend_alignment", ""),
+            "capital_after": round(capital_after, 2),
+        }
+        rows.append(row)
+
+        tag = "WIN" if sim["outcome"] == "target_hit" else ("LOSS" if sim["outcome"] == "sl_hit" else "TIME")
+        print(
+            f"  #{row['trade_no']:>2} {row['trade_date']} | {row['stock']:15s} | "
+            f"{row['strike_price']:>8} {row['option_type']} | "
+            f"Prem {entry_premium:>7.2f} → {sim['exit_premium']:>7.2f} | "
+            f"{tag:4s} | Lots {num_lots:>3} x {t['lot_size']} | "
+            f"Rs {rupee_pnl:>+12,.0f} | Avail Rs {available:>12,.0f} | "
+            f"Total Rs {capital_after:>12,.0f}"
+        )
 
     # ── Summary ───────────────────────────────────────────────────────
     total_trades = len(rows)
@@ -279,7 +282,7 @@ def main():
     final_capital = STARTING_CAPITAL + total_pnl
 
     print(f"\n{'=' * 80}")
-    print(f"  GRADE A+B | 10% SL / 30% Target | 10L Capital | Max 5L/trade | 15min buffer")
+    print(f"  GRADE A+B | 10% SL / 30% Target | 10L Capital | Max {MAX_CAPITAL_PER_TRADE//100000}L/trade | 5min buffer")
     print(f"{'=' * 80}")
     print(f"  Starting Capital : Rs {STARTING_CAPITAL:>12,}")
     print(f"  Final Capital    : Rs {final_capital:>12,.0f}")
@@ -290,7 +293,7 @@ def main():
     print(f"{'=' * 80}")
 
     # ── Write CSV ─────────────────────────────────────────────────────
-    csv_path = run_dir / "gradeAB_10l_max5l_15minbuf_trades.csv"
+    csv_path = run_dir / "gradeAB_10l_max2l_5minbuf_trades.csv"
     if rows:
         fieldnames = list(rows[0].keys())
         with open(csv_path, "w", newline="") as f:
@@ -320,7 +323,7 @@ def main():
             return str(obj)
         raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
-    json_path = run_dir / "gradeAB_10l_max5l_15minbuf_summary.json"
+    json_path = run_dir / "gradeAB_10lmax2l_5minbuf_summary.json"
     with open(json_path, "w") as f:
         json.dump(summary, f, indent=2, default=_default)
 
