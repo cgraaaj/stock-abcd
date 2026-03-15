@@ -14,7 +14,7 @@ Configuration is read from environment variables:
 import logging
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from typing import Any
 
 import httpx
@@ -29,6 +29,7 @@ _BASE_URL = os.getenv("TICKERFLOW_URL", "http://localhost:8000/api/v1")
 _API_KEY = os.getenv("TICKERFLOW_API_KEY", "")
 _TIMEOUT = 60
 _MAX_RETRIES = 3
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _headers() -> dict[str, str]:
@@ -37,16 +38,19 @@ def _headers() -> dict[str, str]:
 
 def _normalize_ts(value: str | datetime | None) -> str | None:
     """
-    Ensure a timestamp string has a UTC suffix so the API interprets it
-    consistently.  The TickerFlow DB stores timezone-naive timestamps
-    that the API serializes with a 'Z' suffix; queries must match.
+    Normalise a timestamp for the TickerFlow API.
+
+    The DB stores proper UTC timestamptz.  Market times passed by callers
+    are IST, so we append +05:30 when no timezone info is present.
+    If the value already carries a timezone suffix (Z, +, -) it is kept
+    as-is.
     """
     if value is None:
         return None
     s = str(value)
     if s.endswith("Z") or "+" in s[10:] or "-" in s[19:]:
         return s
-    return s.replace(" ", "T") + "Z"
+    return s.replace(" ", "T") + "+05:30"
 
 
 def _get(path: str, params: dict | None = None) -> dict[str, Any]:
@@ -177,9 +181,8 @@ def get_ticks(
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows)
-    df["time_stamp"] = pd.to_datetime(df["time_stamp"])
-    if df["time_stamp"].dt.tz is not None:
-        df["time_stamp"] = df["time_stamp"].dt.tz_localize(None)
+    df["time_stamp"] = pd.to_datetime(df["time_stamp"], utc=True)
+    df["time_stamp"] = df["time_stamp"].dt.tz_convert(_IST).dt.tz_localize(None)
     df.sort_values("time_stamp", inplace=True)
     df.reset_index(drop=True, inplace=True)
     return df
@@ -210,9 +213,8 @@ def get_ticks_batch(
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows)
-    df["time_stamp"] = pd.to_datetime(df["time_stamp"])
-    if df["time_stamp"].dt.tz is not None:
-        df["time_stamp"] = df["time_stamp"].dt.tz_localize(None)
+    df["time_stamp"] = pd.to_datetime(df["time_stamp"], utc=True)
+    df["time_stamp"] = df["time_stamp"].dt.tz_convert(_IST).dt.tz_localize(None)
     df.sort_values(["instrument_id", "time_stamp"], inplace=True)
     df.reset_index(drop=True, inplace=True)
     return df
@@ -245,9 +247,8 @@ def get_candles(
         return pd.DataFrame()
     df = pd.DataFrame(rows)
     ts_col = "bucket" if "bucket" in df.columns else "time_stamp"
-    df[ts_col] = pd.to_datetime(df[ts_col])
-    if df[ts_col].dt.tz is not None:
-        df[ts_col] = df[ts_col].dt.tz_localize(None)
+    df[ts_col] = pd.to_datetime(df[ts_col], utc=True)
+    df[ts_col] = df[ts_col].dt.tz_convert(_IST).dt.tz_localize(None)
     df.sort_values(ts_col, inplace=True)
     df.reset_index(drop=True, inplace=True)
     return df

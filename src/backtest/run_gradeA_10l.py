@@ -293,7 +293,8 @@ def main():
     print(f"{'=' * 80}")
 
     # ── Write CSV ─────────────────────────────────────────────────────
-    csv_path = run_dir / "gradeAB_10l_max2l_5minbuf_trades.csv"
+    max_l = MAX_CAPITAL_PER_TRADE // 100000
+    csv_path = run_dir / f"gradeAB_10l_max{max_l}l_{ENTRY_OFFSET}minbuf_trades.csv"
     if rows:
         fieldnames = list(rows[0].keys())
         with open(csv_path, "w", newline="") as f:
@@ -323,7 +324,7 @@ def main():
             return str(obj)
         raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
-    json_path = run_dir / "gradeAB_10lmax2l_5minbuf_summary.json"
+    json_path = run_dir / f"gradeAB_10l_max{max_l}l_{ENTRY_OFFSET}minbuf_summary.json"
     with open(json_path, "w") as f:
         json.dump(summary, f, indent=2, default=_default)
 
