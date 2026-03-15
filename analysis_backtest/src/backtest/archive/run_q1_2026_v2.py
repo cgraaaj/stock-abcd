@@ -1,13 +1,13 @@
 """
-March 2026 Backtest: Full Pipeline
-===================================
+Q1 2026 Backtest: Full Pipeline (Jan-Feb-Mar 2026)
+====================================================
 Runs Phase 1 (OI analysis) → Phase 2 (stock sim) → Phase 3 (F&O)
-for March 2026 trading dates.
+for Jan-Mar 2026 trading dates.
 
 Config: Grade A+B | 10% SL / 30% Target | 10L Capital | Max 5L/trade | 5-min buffer
 
 Usage:
-  python -m src.backtest.run_mar2026
+  python -m src.backtest.run_q1_2026
 """
 
 import asyncio
@@ -22,10 +22,10 @@ from datetime import datetime
 from itertools import groupby
 from pathlib import Path
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 import aiohttp
 import pandas as pd
@@ -45,8 +45,26 @@ from src.backtest.run_phase3_fno import (
 )
 
 # ── Config ────────────────────────────────────────────────────────────
+# All weekdays Jan-Mar 2026. Non-trading days (holidays) are
+# automatically skipped when the API returns no data.
 TRADING_DATES = [
-    "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05",
+    # January 2026
+    "2026-01-01", "2026-01-02",
+    "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09",
+    "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16",
+    "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23",
+    "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30",
+    # February 2026
+    "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06",
+    "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13",
+    "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
+    "2026-02-23", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27",
+    # March 2026
+    "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06",
+    "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13",
+    "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20",
+    "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27",
+    "2026-03-30", "2026-03-31",
 ]
 SIGNAL_CUTOFF_TIME = "09:45:00"
 
@@ -66,7 +84,7 @@ RESULTS_DIR = Path(__file__).parent / "results"
 
 import logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s %(message)s")
-logger = logging.getLogger("Mar2026")
+logger = logging.getLogger("Q1-2026")
 
 
 def apply_overrides():
@@ -209,7 +227,7 @@ async def run():
     apply_overrides()
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = RESULTS_DIR / f"mar2026_{ts}"
+    run_dir = RESULTS_DIR / f"q1_2026_{ts}"
     run_dir.mkdir(parents=True, exist_ok=True)
     logger.info(f"Results directory: {run_dir}")
 
@@ -242,7 +260,7 @@ async def run():
             date_index_contexts[trade_date] = dict(idx_ctx)
             logger.info(f"  {market_context_config.PRIMARY_INDEX}: {primary_trend}")
 
-        batch_size = 10  # Smaller batch to avoid URL-too-long on instruments API
+        batch_size = 10
         date_results = []
         for i in range(0, len(stocks), batch_size):
             batch = stocks[i:i + batch_size]
@@ -255,7 +273,6 @@ async def run():
             if instrument_df.empty:
                 continue
             seqs = instrument_df["instrument_seq"].dropna().astype(int).tolist()
-            # Fetch ticks in sub-batches to avoid URL-too-long
             tick_frames = []
             tick_sub_size = 20
             for ti in range(0, len(seqs), tick_sub_size):
@@ -332,9 +349,8 @@ async def run():
         logger.info(f"  {s['signal_time']} | {s['stock']:15s} | {s['option_type']:4s} | Grade {s['grade']}")
 
     if not all_signals:
-        logger.info("No Grade A+B signals found for March 2026")
-        # Save empty summary
-        with open(run_dir / "mar2026_summary.json", "w") as f:
+        logger.info("No Grade A+B signals found for Q1 2026")
+        with open(run_dir / "q1_2026_summary.json", "w") as f:
             json.dump({"signals": 0, "trades": 0, "total_pnl": 0}, f, indent=2)
         return
 
@@ -504,9 +520,9 @@ async def run():
     final_capital = STARTING_CAPITAL + total_pnl
 
     print(f"\n{'=' * 90}")
-    print(f"  MARCH 2026 | Grade A+B | 10% SL / 30% Target | 10L Capital | Max 5L/trade | 5min buffer")
+    print(f"  Q1 2026 (Jan-Mar) | Grade A+B | 10% SL / 30% Target | 10L Capital | Max 5L/trade | 5min buffer")
     print(f"{'=' * 90}")
-    print(f"  Trading dates    : {TRADING_DATES}")
+    print(f"  Trading dates    : {len(TRADING_DATES)} weekdays (Jan-Mar 2026)")
     print(f"  Starting Capital : Rs {STARTING_CAPITAL:>12,}")
     print(f"  Final Capital    : Rs {final_capital:>12,.0f}")
     print(f"  Total P&L        : Rs {total_pnl:>+12,.0f}")
@@ -517,7 +533,7 @@ async def run():
     print(f"{'=' * 90}")
 
     # ── Save CSV ──────────────────────────────────────────────────────
-    csv_path = run_dir / "mar2026_gradeAB_5minbuf_trades.csv"
+    csv_path = run_dir / "gradeAB_10l_max5l_5minbuf_trades.csv"
     if rows:
         fieldnames = list(rows[0].keys())
         with open(csv_path, "w", newline="") as f:
@@ -546,7 +562,7 @@ async def run():
         "signals_found": len(all_signals),
         "trades": rows,
     }
-    with open(run_dir / "mar2026_summary.json", "w") as f:
+    with open(run_dir / "q1_2026_summary.json", "w") as f:
         json.dump(summary, f, indent=2, default=_default)
 
     elapsed = time.time() - start

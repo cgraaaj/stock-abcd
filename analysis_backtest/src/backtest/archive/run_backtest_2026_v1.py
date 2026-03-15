@@ -21,10 +21,10 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 import pandas as pd
 
@@ -56,7 +56,7 @@ BACKTEST_CONFIG = {
     "name": "q1_2026_pct_sl",
     "description": (
         "Q1 2026 backtest (Jan-Mar 9): VWAP bias filter, 1% percentage SL, "
-        "1:3 R:R, NIFTY VWAP trend (no lookahead, cutoff at signal time), "
+        "1:2 R:R, NIFTY VWAP trend (no lookahead, cutoff at signal time), "
         "hard exit at 15:15, pure OI magnitude grading"
     ),
     "trading_dates": [
@@ -72,10 +72,10 @@ BACKTEST_CONFIG = {
         "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06",
         "2026-03-09",
     ],
-    "batch_size": 20,  # API URL length limit prevents batch_size=50
+    "batch_size": 10,  # API URL length limit prevents batch_size=50
     "signal_cutoff_time": "09:45:00",
     "strategy": {
-        "reward_ratio": 3.0,
+        "reward_ratio": 2.0,
         "sl_method": "percentage",
         "sl_percentage": 1.0,
         "max_holding_candles": 24,
@@ -90,7 +90,7 @@ BACKTEST_CONFIG = {
     "market_context": {
         "enabled": True,
         "primary_index": "NIFTY 50",
-        "filter_mode": "tag",
+        "filter_mode": "block",
         "index_trend_method": "vwap",
         "truncate_to_signal_time": True,
     },
@@ -337,7 +337,7 @@ async def run():
         filtered_puts = _filter_preds_per_date(put_preds, date_index_contexts, market_svc)
 
         after = len(filtered_calls) + len(filtered_puts)
-        logger.info(f"Market context tagging (per-date): {before} → {after} predictions (all kept)")
+        logger.info(f"Market context filter (per-date): {before} → {after} predictions")
         predictions.call = _rebuild_entries(filtered_calls, predictions.call)
         predictions.put = _rebuild_entries(filtered_puts, predictions.put)
 
@@ -427,52 +427,52 @@ def _extract_preds(date_entries, option_type):
     return preds
 
 
-def _compute_trend_alignment(option_type, trend):
-    """Determine alignment between option direction and market trend."""
-    if trend == "neutral":
-        return "neutral"
-    if option_type == "call":
-        return "along" if trend == "bullish" else "against"
-    else:  # put
-        return "along" if trend == "bearish" else "against"
-
-
 def _filter_preds_per_date(preds, date_index_contexts, market_svc):
-    """Tag each prediction with market_trend and trend_alignment (keep all)."""
+    """Apply market context filtering using each prediction's own date context."""
+    filtered = []
     for pred in preds:
         pred_date = pred.timestamp.strftime("%Y-%m-%d") if hasattr(pred.timestamp, "strftime") else str(pred.timestamp)[:10]
         ctx = date_index_contexts.get(pred_date)
         if ctx is None:
-            pred.market_trend = "neutral"
-            pred.trend_alignment = "neutral"
+            filtered.append(pred)
             continue
 
         idx_name = market_svc.get_index_for_stock(pred.stock)
         idx_ctx = ctx.get(idx_name)
         if idx_ctx is None:
-            pred.market_trend = "neutral"
-            pred.trend_alignment = "neutral"
+            filtered.append(pred)
             continue
 
         trend = idx_ctx.trend
-        pred.market_trend = trend
-        pred.trend_alignment = _compute_trend_alignment(pred.option_type, trend)
-
-    return preds
+        conflict = MarketContextService._is_conflicting(pred, trend)
+        if not conflict:
+            filtered.append(pred)
+        else:
+            mode = market_context_config.FILTER_MODE
+            if mode == "block":
+                logger.debug(f"Blocked {pred.stock} ({pred.option_type}) on {pred_date} — "
+                             f"{idx_name} trend={trend}")
+            else:
+                from src.analysis.config.settings import Grade
+                grade_order = [g.value for g in Grade]
+                try:
+                    idx = grade_order.index(pred.grade)
+                    if idx < len(grade_order) - 1:
+                        pred.grade = grade_order[idx + 1]
+                except ValueError:
+                    pass
+                filtered.append(pred)
+    return filtered
 
 
 def _rebuild_entries(filtered, original_entries):
-    trend_map = {(p.stock, p.timestamp): p for p in filtered}
+    kept = {(p.stock, p.timestamp) for p in filtered}
     rebuilt = []
     for entry in original_entries:
-        kept_data = []
-        for sd in entry.get("stock_data", []):
-            key = (sd["stock"], sd["time_stamp"])
-            pred = trend_map.get(key)
-            if pred is not None:
-                sd["market_trend"] = pred.market_trend
-                sd["trend_alignment"] = pred.trend_alignment
-                kept_data.append(sd)
+        kept_data = [
+            sd for sd in entry.get("stock_data", [])
+            if (sd["stock"], sd["time_stamp"]) in kept
+        ]
         if kept_data:
             rebuilt.append({**entry, "stock_data": kept_data})
     return rebuilt

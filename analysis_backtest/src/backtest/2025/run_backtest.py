@@ -21,10 +21,10 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 import pandas as pd
 
@@ -53,29 +53,65 @@ RESULTS_DIR = Path(__file__).parent / "results"
 # ======================================================================
 
 BACKTEST_CONFIG = {
-    "name": "q1_2026_pct_sl",
+    "name": "full_2025_pct_sl",
     "description": (
-        "Q1 2026 backtest (Jan-Mar 9): VWAP bias filter, 1% percentage SL, "
-        "1:2 R:R, NIFTY VWAP trend (no lookahead, cutoff at signal time), "
+        "Full year 2025 backtest (Feb-Dec): VWAP bias filter, 1% percentage SL, "
+        "1:3 R:R, NIFTY VWAP trend (no lookahead, cutoff at signal time), "
         "hard exit at 15:15, pure OI magnitude grading"
     ),
     "trading_dates": [
-        "2026-01-01", "2026-01-02",
-        "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09",
-        "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16",
-        "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23",
-        "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30",
-        "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06",
-        "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13",
-        "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
-        "2026-02-23", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27",
-        "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06",
-        "2026-03-09",
+        "2025-02-03", "2025-02-04", "2025-02-05", "2025-02-06", "2025-02-07",
+        "2025-02-10", "2025-02-11", "2025-02-12", "2025-02-13", "2025-02-14",
+        "2025-02-17", "2025-02-18", "2025-02-19", "2025-02-20", "2025-02-21",
+        "2025-02-24", "2025-02-25", "2025-02-27", "2025-02-28",
+        "2025-03-03", "2025-03-04", "2025-03-05", "2025-03-06", "2025-03-07",
+        "2025-03-10", "2025-03-11", "2025-03-12", "2025-03-13", "2025-03-17",
+        "2025-03-18", "2025-03-19", "2025-03-20", "2025-03-21", "2025-03-24",
+        "2025-03-25", "2025-03-26", "2025-03-27", "2025-03-28",
+        "2025-04-01", "2025-04-02", "2025-04-04", "2025-04-07", "2025-04-08",
+        "2025-04-09", "2025-04-11", "2025-04-15", "2025-04-16", "2025-04-17",
+        "2025-04-21", "2025-04-22", "2025-04-23", "2025-04-24", "2025-04-25",
+        "2025-04-28", "2025-04-29", "2025-04-30",
+        "2025-05-02", "2025-05-05", "2025-05-06", "2025-05-07", "2025-05-08",
+        "2025-05-09", "2025-05-12", "2025-05-13", "2025-05-14", "2025-05-15",
+        "2025-05-16", "2025-05-19", "2025-05-20", "2025-05-21", "2025-05-22",
+        "2025-05-23", "2025-05-26", "2025-05-27", "2025-05-28", "2025-05-29",
+        "2025-05-30",
+        "2025-06-02", "2025-06-04", "2025-06-05", "2025-06-06", "2025-06-09",
+        "2025-06-10", "2025-06-11", "2025-06-12", "2025-06-13", "2025-06-16",
+        "2025-06-17", "2025-06-18", "2025-06-19", "2025-06-20", "2025-06-23",
+        "2025-06-24", "2025-06-25", "2025-06-26", "2025-06-27", "2025-06-30",
+        "2025-07-01", "2025-07-02", "2025-07-03", "2025-07-04", "2025-07-07",
+        "2025-07-08", "2025-07-09", "2025-07-10", "2025-07-11", "2025-07-14",
+        "2025-07-15", "2025-07-16", "2025-07-17", "2025-07-18", "2025-07-21",
+        "2025-07-22", "2025-07-23", "2025-07-24", "2025-07-25", "2025-07-28",
+        "2025-07-29", "2025-07-30", "2025-07-31",
+        "2025-08-01", "2025-08-04", "2025-08-05", "2025-08-06", "2025-08-07",
+        "2025-08-08", "2025-08-11", "2025-08-12", "2025-08-13", "2025-08-14",
+        "2025-08-18", "2025-08-19", "2025-08-20", "2025-08-21", "2025-08-22",
+        "2025-08-25", "2025-08-26", "2025-08-28", "2025-08-29",
+        "2025-09-01", "2025-09-02", "2025-09-03", "2025-09-04", "2025-09-05",
+        "2025-09-08", "2025-09-09", "2025-09-10", "2025-09-11", "2025-09-12",
+        "2025-09-15", "2025-09-16", "2025-09-17", "2025-09-18", "2025-09-19",
+        "2025-09-22", "2025-09-23", "2025-09-24", "2025-09-25", "2025-09-26",
+        "2025-09-29", "2025-09-30",
+        "2025-10-01", "2025-10-06", "2025-10-07", "2025-10-08", "2025-10-09",
+        "2025-10-10", "2025-10-13", "2025-10-14", "2025-10-15", "2025-10-16",
+        "2025-10-17", "2025-10-20", "2025-10-23", "2025-10-24", "2025-10-27",
+        "2025-10-28", "2025-10-29", "2025-10-30", "2025-10-31",
+        "2025-11-03", "2025-11-04", "2025-11-06", "2025-11-07", "2025-11-10",
+        "2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-17",
+        "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-24",
+        "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28",
+        "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05",
+        "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-12", "2025-12-15",
+        "2025-12-16", "2025-12-17", "2025-12-18", "2025-12-19", "2025-12-22",
+        "2025-12-23", "2025-12-24", "2025-12-26", "2025-12-29", "2025-12-30",
+        "2025-12-31",
     ],
-    "batch_size": 10,  # API URL length limit prevents batch_size=50
     "signal_cutoff_time": "09:45:00",
     "strategy": {
-        "reward_ratio": 2.0,
+        "reward_ratio": 3.0,
         "sl_method": "percentage",
         "sl_percentage": 1.0,
         "max_holding_candles": 24,
@@ -90,7 +126,7 @@ BACKTEST_CONFIG = {
     "market_context": {
         "enabled": True,
         "primary_index": "NIFTY 50",
-        "filter_mode": "block",
+        "filter_mode": "tag",
         "index_trend_method": "vwap",
         "truncate_to_signal_time": True,
     },
@@ -269,6 +305,7 @@ async def run():
             date_index_contexts[trade_date] = dict(idx_ctx)
             logger.info(f"  {market_context_config.PRIMARY_INDEX}: {primary_trend}")
 
+        # batch_size = processing_config.BATCH_SIZE
         batch_size = 10
         date_results = []
         for i in range(0, len(stocks), batch_size):
@@ -337,18 +374,9 @@ async def run():
         filtered_puts = _filter_preds_per_date(put_preds, date_index_contexts, market_svc)
 
         after = len(filtered_calls) + len(filtered_puts)
-        logger.info(f"Market context filter (per-date): {before} → {after} predictions")
+        logger.info(f"Market context tagging (per-date): {before} → {after} predictions (all kept)")
         predictions.call = _rebuild_entries(filtered_calls, predictions.call)
         predictions.put = _rebuild_entries(filtered_puts, predictions.put)
-
-    # Hard filter: drop any prediction after signal_cutoff_time
-    cutoff_time = BACKTEST_CONFIG.get("signal_cutoff_time")
-    if cutoff_time:
-        predictions.call = _filter_by_cutoff(predictions.call, cutoff_time)
-        predictions.put = _filter_by_cutoff(predictions.put, cutoff_time)
-        after_cutoff = sum(len(e.get("stock_data", [])) for e in predictions.call) + \
-                       sum(len(e.get("stock_data", [])) for e in predictions.put)
-        logger.info(f"Signal cutoff filter ({cutoff_time}): kept {after_cutoff} predictions")
 
     from src.analysis.views.export_view import ExportView
     export = ExportView()
@@ -394,24 +422,8 @@ async def run():
 
 
 # ======================================================================
-# Helpers for signal cutoff + market context filter
+# Helpers for market context filter
 # ======================================================================
-
-def _filter_by_cutoff(date_entries, cutoff_time_str):
-    """Remove predictions whose signal time exceeds the cutoff (e.g. 09:45:00)."""
-    from datetime import time as _time
-    parts = cutoff_time_str.split(":")
-    cutoff = _time(int(parts[0]), int(parts[1]), int(parts[2]) if len(parts) > 2 else 0)
-    filtered = []
-    for entry in date_entries:
-        kept = [
-            sd for sd in entry.get("stock_data", [])
-            if sd["time_stamp"].time() <= cutoff
-        ]
-        if kept:
-            filtered.append({**entry, "stock_data": kept})
-    return filtered
-
 
 def _extract_preds(date_entries, option_type):
     preds = []
@@ -427,52 +439,52 @@ def _extract_preds(date_entries, option_type):
     return preds
 
 
+def _compute_trend_alignment(option_type, trend):
+    """Determine alignment between option direction and market trend."""
+    if trend == "neutral":
+        return "neutral"
+    if option_type == "call":
+        return "along" if trend == "bullish" else "against"
+    else:  # put
+        return "along" if trend == "bearish" else "against"
+
+
 def _filter_preds_per_date(preds, date_index_contexts, market_svc):
-    """Apply market context filtering using each prediction's own date context."""
-    filtered = []
+    """Tag each prediction with market_trend and trend_alignment (keep all)."""
     for pred in preds:
         pred_date = pred.timestamp.strftime("%Y-%m-%d") if hasattr(pred.timestamp, "strftime") else str(pred.timestamp)[:10]
         ctx = date_index_contexts.get(pred_date)
         if ctx is None:
-            filtered.append(pred)
+            pred.market_trend = "neutral"
+            pred.trend_alignment = "neutral"
             continue
 
         idx_name = market_svc.get_index_for_stock(pred.stock)
         idx_ctx = ctx.get(idx_name)
         if idx_ctx is None:
-            filtered.append(pred)
+            pred.market_trend = "neutral"
+            pred.trend_alignment = "neutral"
             continue
 
         trend = idx_ctx.trend
-        conflict = MarketContextService._is_conflicting(pred, trend)
-        if not conflict:
-            filtered.append(pred)
-        else:
-            mode = market_context_config.FILTER_MODE
-            if mode == "block":
-                logger.debug(f"Blocked {pred.stock} ({pred.option_type}) on {pred_date} — "
-                             f"{idx_name} trend={trend}")
-            else:
-                from src.analysis.config.settings import Grade
-                grade_order = [g.value for g in Grade]
-                try:
-                    idx = grade_order.index(pred.grade)
-                    if idx < len(grade_order) - 1:
-                        pred.grade = grade_order[idx + 1]
-                except ValueError:
-                    pass
-                filtered.append(pred)
-    return filtered
+        pred.market_trend = trend
+        pred.trend_alignment = _compute_trend_alignment(pred.option_type, trend)
+
+    return preds
 
 
 def _rebuild_entries(filtered, original_entries):
-    kept = {(p.stock, p.timestamp) for p in filtered}
+    trend_map = {(p.stock, p.timestamp): p for p in filtered}
     rebuilt = []
     for entry in original_entries:
-        kept_data = [
-            sd for sd in entry.get("stock_data", [])
-            if (sd["stock"], sd["time_stamp"]) in kept
-        ]
+        kept_data = []
+        for sd in entry.get("stock_data", []):
+            key = (sd["stock"], sd["time_stamp"])
+            pred = trend_map.get(key)
+            if pred is not None:
+                sd["market_trend"] = pred.market_trend
+                sd["trend_alignment"] = pred.trend_alignment
+                kept_data.append(sd)
         if kept_data:
             rebuilt.append({**entry, "stock_data": kept_data})
     return rebuilt

@@ -22,14 +22,15 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+# analysis_backtest root so that "from src.backtest.utils" etc. resolve
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 import pandas as pd
 
-from src.backtest import tickerflow_client as tf
+from src.backtest.utils import tickerflow_client as tf
 
 logging.basicConfig(
     level=logging.INFO,

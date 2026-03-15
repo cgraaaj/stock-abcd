@@ -1,0 +1,30 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Environment / secrets
+.env
+*.env.local
+
+# Logs
+*.log
+
+# Backtest results (large pickle, CSV, Excel files)
+src/backtest/results/
+src/backtest/*.log
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Misc
+backtest.pid

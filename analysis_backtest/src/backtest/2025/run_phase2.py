@@ -25,10 +25,10 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 import aiohttp
 import pandas as pd
@@ -115,6 +115,8 @@ def load_predictions(pred_file: Path) -> list[StockPrediction]:
                 tn_ratio=int(row["TN_Ratio"]),
                 bullish_count=int(row["Bullish_Count"]),
                 bearish_count=int(row["Bearish_Count"]),
+                market_trend=row.get("Market_Trend", "") or None,
+                trend_alignment=row.get("Trend_Alignment", "") or None,
             ))
     return preds
 
@@ -369,6 +371,8 @@ async def main():
                 "exit_time": str(s.exit_time),
                 "pnl_points": s.pnl_points,
                 "holding_candles": s.holding_candles,
+                "market_trend": s.market_trend,
+                "trend_alignment": s.trend_alignment,
             }
             for s in signals
         ],
